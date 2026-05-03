@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Draco Holographic 3D Viewer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-color: #00ffff;
+            --background-color: #020818;
+            --glow-color: rgba(0, 255, 255, 0.5);
+            --secondary-color: #0a1938;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Share Tech Mono', monospace;
+            background-color: var(--background-color);
+            color: var(--primary-color);
+            overflow: hidden;
+        }
+
+        #container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #ui-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-shadow: 0 0 5px var(--glow-color), 0 0 10px var(--glow-color);
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .header {
+            text-align: center;
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 2em;
+            margin: 0.2em 0;
+            letter-spacing: 0.2em;
+        }
+
+        p {
+            margin: 0;
+        }
+
+        .file-input-wrapper {
+            pointer-events: all;
+            margin-top: 1em;
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        .file-input-label {
+            border: 1px solid var(--primary-color);
+            padding: 10px 20px;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s;
+            box-shadow: 0 0 5px var(--glow-color) inset;
+            background-color: rgba(0,0,0,0.2);
+        }
+
+        .file-input-label:hover {
+            background-color: var(--primary-color);
+            color: var(--background-color);
+            text-shadow: none;
+        }
+
+        #instructions {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.5em;
+            text-align: center;
+            opacity: 1;
+            transition: opacity 0.5s;
+            display: flex;
+            flex-direction: column;
+            gap: 1em;
+            align-items: center;
+        }
+
+        #instructions.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .corner {
+            position: fixed;
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--primary-color);
+            box-shadow: 0 0 8px var(--glow-color);
+            z-index: 10;
+        }
+
+        .corner.top-left {
+            top: 20px;
+            left: 20px;
+            border-right: none;
+            border-bottom: none;
+        }
+
+        .corner.top-right {
+            top: 20px;
+            right: 20px;
+            border-left: none;
+            border-bottom: none;
+        }
+
+        .corner.bottom-left {
+            bottom: 20px;
+            left: 20px;
+            border-right: none;
+            border-top: none;
+        }
+
+        .corner.bottom-right {
+            bottom: 20px;
+            right: 20px;
+            border-left: none;
+            border-top: none;
+        }
+
+        body.drag-over {
+            background-color: var(--secondary-color);
+        }
+
+        #settings-toggle {
+            position: fixed;
+            top: 25px;
+            right: 25px;
+            cursor: pointer;
+            z-index: 21;
+            pointer-events: all;
+            opacity: 0;
+            transition: opacity 0.5s, right 0.5s ease-in-out;
+            pointer-events: none;
+            /* Added for SVG centering */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary-color);
+        }
+
+        #settings-toggle.visible {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        #settings-toggle.visible.open {
+            right: calc(min(90vw, 1000px) + 25px);
+        }
+
+        #settings-toggle svg {
+            width: 30px;
+            height: 30px;
+            filter: drop-shadow(0 0 5px var(--glow-color));
+            transition: transform 0.3s;
+            fill: currentColor;
+        }
+
+        #settings-toggle:hover svg {
+            transform: rotate(90deg);
+        }
+
+        #vr-toggle-container {
+            position: fixed;
+            top: 25px;
+            right: 70px;
+            z-index: 21;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s, right 0.5s ease-in-out;
+            width: 120px;
+            height: 30px;
+        }
+
+        #vr-toggle-container.visible {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        #vr-toggle-container.visible.open {
+            right: calc(70px + min(90vw, 1000px)); 
+        }
+
+        #vr-toggle-container button {
+            width: 100%;
+            height: 100%;
+            border: 1px solid var(--primary-color);
+            padding: 0 5px;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s, box-shadow 0.3s;
+            background-color: rgba(0,0,0,0.2);
+            color: var(--primary-color);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.8em;
+            text-shadow: 0 0 5px var(--glow-color);
+            box-shadow: 0 0 5px var(--glow-color) inset;
+            line-height: 30px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-align: center;
+        }
+
+        #vr-toggle-container button:hover {
+            background-color: var(--primary-color);
+            color: var(--background-color);
+            text-shadow: none;
+            box-shadow: 0 0 10px var(--primary-color);
+        }
+
+        #settings-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: min(90vw, 1000px);
+            background-color: rgba(10, 25, 56, 0.8);
+            border: 1px solid var(--primary-color);
+            box-shadow: 0 0 10px var(--glow-color);
+            padding: 10px 20px 20px 20px;
+            box-sizing: border-box;
+            z-index: 20;
+            backdrop-filter: blur(5px);
+            transform: translateX(calc(100% + 40px));
+            transition: transform 0.5s ease-in-out;
+            color: var(--primary-color);
+            text-shadow: 0 0 5px var(--glow-color);
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #settings-panel.visible {
+            transform: translateX(0);
+            pointer-events: all;
+        }
+
+        #close-settings-button {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: transparent;
+            border: none;
+            color: var(--primary-color);
+            font-size: 24px;
+            cursor: pointer;
+            padding: 5px;
+            line-height: 1;
+            text-shadow: 0 0 5px var(--glow-color);
+        }
+
+        #close-settings-button:hover {
+            color: #fff;
+            transform: scale(1.1);
+        }
+
+        #settings-panel h3 {
+            text-align: center;
+            margin-top: 0;
+            margin-bottom: 10px;
+            letter-spacing: 0.1em;
+        }
+
+        #settings-content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px 20px;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .setting {
+            margin-bottom: 0;
+            flex: 0 1 180px; /* Flex-grow, flex-shrink, flex-basis */
+            display: flex;
+            flex-direction: column;
+        }
+
+        .setting label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+            height: 1.2em;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        /* Chrome, Safari, Opera, Edge */
+        input[type="range"]::-webkit-slider-runnable-track {
+            background: var(--secondary-color);
+            height: 2px;
+            border: 1px solid var(--primary-color);
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -8px; /* Centers thumb on track */
+            background-color: var(--primary-color);
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--glow-color);
+        }
+
+        /* Firefox */
+        input[type="range"]::-moz-range-track {
+            background: var(--secondary-color);
+            height: 2px;
+            border: 1px solid var(--primary-color);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            background-color: var(--primary-color);
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            border: none;
+            box-shadow: 0 0 8px var(--glow-color);
+        }
+
+        #color-swatches {
+            display: flex;
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .swatch {
+            width: 24px;
+            height: 24px;
+            border: 2px solid var(--primary-color);
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .swatch:hover, .swatch.active {
+            transform: scale(1.1);
+            box-shadow: 0 0 15px var(--glow-color), inset 0 0 10px rgba(255,255,255,0.5);
+        }
+
+        .swatch.active {
+             border-color: #fff;
+        }
+
+        .button-group {
+            display: flex;
+            width: 100%;
+        }
+
+        .button-group button {
+            flex-grow: 1;
+            border: 1px solid var(--primary-color);
+            padding: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s;
+            background-color: transparent;
+            color: var(--primary-color);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.9em;
+        }
+
+        .button-group button:first-child {
+            border-top-left-radius: 5px;
+            border-bottom-left-radius: 5px;
+            border-right-width: 0.5px;
+        }
+
+        .button-group button:last-child {
+            border-top-right-radius: 5px;
+            border-bottom-right-radius: 5px;
+            border-left-width: 0.5px;
+        }
+
+        .button-group button.active {
+            background-color: var(--primary-color);
+            color: var(--background-color);
+            text-shadow: none;
+        }
+
+        .toggle-switch-container {
+            display: flex;
+            align-items: center;
+            height: 26px; /* Match button heights */
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-switch .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--secondary-color);
+            border: 1px solid var(--primary-color);
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+        .toggle-switch .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: var(--primary-color);
+            transition: .4s;
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--glow-color);
+        }
+
+        .toggle-switch input:checked + .slider {
+            background-color: var(--primary-color);
+            box-shadow: 0 0 10px var(--glow-color);
+        }
+
+        .toggle-switch input:checked + .slider:before {
+            transform: translateX(26px);
+            background-color: var(--background-color);
+            box-shadow: none;
+        }
+
+        #reset-button {
+            border: 1px solid var(--primary-color);
+            padding: 8px 10px;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s;
+            box-shadow: 0 0 5px var(--glow-color) inset;
+            background-color: rgba(0,0,0,0.2);
+            color: var(--primary-color);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.9em;
+            width: 100%;
+            margin-top: 0;
+            text-align: center;
+            animation: intermittent-glow 3s infinite;
+        }
+
+        #reset-button:hover {
+            background-color: var(--primary-color);
+            color: var(--background-color);
+            text-shadow: none;
+            animation: none;
+        }
+
+        @keyframes intermittent-glow {
+            0%, 100% {
+                box-shadow: 0 0 5px var(--glow-color), 0 0 5px var(--glow-color) inset;
+                background-color: rgba(0, 255, 255, 0.2);
+            }
+            50% {
+                box-shadow: 0 0 15px rgba(255,255,255,0.8), 0 0 10px #fff inset;
+                background-color: rgba(255, 255, 255, 0.3);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+
+    <div id="ui-container">
+        <div class="header">
+            <h1>DRACO HOLOGRAPHIC VIEWER</h1>
+            <p>Load .stl, .obj, or .fbx files</p>
+        </div>
+        
+        <div id="instructions">
+            <p>DRAG & DROP A FILE</p>
+            <p>OR</p>
+            <div class="file-input-wrapper">
+                <input type="file" id="file-input" accept=".stl,.obj,.fbx">
+                <label for="file-input" class="file-input-label">LOAD MODEL</label>
+            </div>
+        </div>
+    </div>
+
+    <div id="settings-toggle">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.43-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
+        </svg>
+    </div>
+
+    <div id="vr-toggle-container">
+        </div>
+
+    <div id="settings-panel">
+        <button id="close-settings-button">&times;</button>
+        <h3>SETTINGS</h3>
+        <div id="settings-content">
+            <div class="setting">
+                <label for="bloom-slider">Glow Intensity</label>
+                <input type="range" id="bloom-slider" min="0" max="3" step="0.1" value="1.2">
+            </div>
+            <div class="setting">
+                <label>Color</label>
+                <div id="color-swatches">
+                    <button class="swatch active" style="background-color: #00ffff;" data-color="#00ffff"></button>
+                    <button class="swatch" style="background-color: #ff00ff;" data-color="#ff00ff"></button>
+                    <button class="swatch" style="background-color: #00ff00;" data-color="#00ff00"></button>
+                    <button class="swatch" style="background-color: #ffff00;" data-color="#ffff00"></button>
+                    <button class="swatch" style="background-color: #ffffff;" data-color="#ffffff"></button>
+                    <button class="swatch" style="background-color: #ff8800;" data-color="#ff8800"></button>
+                    <button class="swatch" style="background-color: #ff0000;" data-color="#ff0000"></button>
+                    <button class="swatch" style="background-color: #0088ff;" data-color="#0088ff"></button>
+                </div>
+            </div>
+            <div class="setting">
+                <label for="opacity-slider">Mesh Opacity</label>
+                <input type="range" id="opacity-slider" min="0.1" max="1" step="0.05" value="0.7">
+            </div>
+            <div class="setting">
+                <label>Display Mode</label>
+                <div id="display-mode-buttons" class="button-group">
+                    <button id="mode-hologram" class="active">Hologram</button>
+                    <button id="mode-solid">Solid</button>
+                </div>
+            </div>
+            <div class="setting">
+                <label>Energy Flow</label>
+                <div class="toggle-switch-container">
+                    <div id="energy-flow-toggle" class="toggle-switch">
+                        <input type="checkbox" id="energy-flow-checkbox">
+                        <label for="energy-flow-checkbox" class="slider"></label>
+                    </div>
+                </div>
+            </div>
+            <div class="setting">
+                <label for="rotX-slider">Rotation X</label>
+                <input type="range" id="rotX-slider" min="-0.01" max="0.01" step="0.001" value="0">
+            </div>
+            <div class="setting">
+                <label for="rotY-slider">Rotation Y</label>
+                <input type="range" id="rotY-slider" min="-0.01" max="0.01" step="0.001" value="0.001">
+            </div>
+            <div class="setting">
+                <label for="rotZ-slider">Rotation Z</label>
+                <input type="range" id="rotZ-slider" min="-0.01" max="0.01" step="0.001" value="0">
+            </div>
+            <div class="setting">
+                <label for="scale-slider">Scale</label>
+                <input type="range" id="scale-slider" min="0.1" max="3" step="0.05" value="1">
+            </div>
+            <div class="setting">
+                <label for="posX-slider">Position X</label>
+                <input type="range" id="posX-slider" min="-20" max="20" step="0.1" value="0">
+            </div>
+            <div class="setting">
+                <label for="posY-slider">Position Y</label>
+                <input type="range" id="posY-slider" min="-20" max="20" step="0.1" value="0">
+            </div>
+            <div class="setting">
+                <label for="posZ-slider">Position Z</label>
+                <input type="range" id="posZ-slider" min="-20" max="20" step="0.1" value="0">
+            </div>
+            <div class="setting">
+                 <label>Reset</label>
+                 <button id="reset-button">Reset View</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="corner top-left"></div>
+    <div class="corner top-right"></div>
+    <div class="corner bottom-left"></div>
+    <div class="corner bottom-right"></div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://esm.sh/three@0.160.0",
+            "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+        import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+        import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+        let scene, camera, renderer, controls, composer, bloomPass;
+        let currentModel = null;
+        let modelBaseScale = 1;
+        let rotationSpeed = { x: 0, y: 0.001, z: 0 };
+        let currentColor = '#00ffff';
+        let modelBoundingBox = { min: new THREE.Vector3(), max: new THREE.Vector3() };
+        const clock = new THREE.Clock();
+        let displayMode = 'hologram';
+        let energyFlowEnabled = false;
+
+        const container = document.getElementById('container');
+        const fileInput = document.getElementById('file-input');
+        const instructions = document.getElementById('instructions');
+
+        // Settings UI
+        const settingsToggle = document.getElementById('settings-toggle');
+        const settingsPanel = document.getElementById('settings-panel');
+        const closeSettingsButton = document.getElementById('close-settings-button');
+        const bloomSlider = document.getElementById('bloom-slider');
+        const colorSwatches = document.getElementById('color-swatches');
+        const opacitySlider = document.getElementById('opacity-slider');
+        const modeHologramBtn = document.getElementById('mode-hologram');
+        const modeSolidBtn = document.getElementById('mode-solid');
+        const energyFlowCheckbox = document.getElementById('energy-flow-checkbox');
+        const scaleSlider = document.getElementById('scale-slider');
+        const rotXSlider = document.getElementById('rotX-slider');
+        const rotYSlider = document.getElementById('rotY-slider');
+        const rotZSlider = document.getElementById('rotZ-slider');
+        // New: Position Sliders
+        const posXSlider = document.getElementById('posX-slider');
+        const posYSlider = document.getElementById('posY-slider');
+        const posZSlider = document.getElementById('posZ-slider');
+
+        const resetButton = document.getElementById('reset-button');
+        const vrToggleContainer = document.getElementById('vr-toggle-container');
+
+        init();
+        animate();
+
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x020818);
+            scene.fog = new THREE.Fog(0x020818, 50, 150);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(15, 15, 15);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            // VR Setup
+            renderer.xr.enabled = true;
+            const vrButton = VRButton.createButton(renderer);
+            vrButton.style.position = 'relative'; // Override default styles
+            vrToggleContainer.appendChild(vrButton);
+
+            // Controls
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.minDistance = 5;
+            controls.maxDistance = 100;
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(0, 10, 5);
+            scene.add(directionalLight);
+
+            // Holographic Grid
+            const gridHelper = new THREE.GridHelper(200, 100, 0x00ffff, 0x00ffff);
+            gridHelper.material.opacity = 0.15;
+            gridHelper.material.transparent = true;
+            scene.add(gridHelper);
+
+            // Post-processing for Bloom/Glow effect
+            const renderScene = new RenderPass(scene, camera);
+            bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+            bloomPass.threshold = 0;
+            bloomPass.strength = 1.2; // glow intensity
+            bloomPass.radius = 0.5;
+
+            composer = new EffectComposer(renderer);
+            composer.setSize(window.innerWidth, window.innerHeight);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize);
+            fileInput.addEventListener('change', handleFileSelect);
+
+            // Drag and Drop
+            document.body.addEventListener('dragover', handleDragOver, false);
+            document.body.addEventListener('dragleave', handleDragLeave, false);
+            document.body.addEventListener('drop', handleDrop, false);
+
+            // Settings Listeners
+            settingsToggle.addEventListener('click', toggleSettingsPanel);
+            closeSettingsButton.addEventListener('click', toggleSettingsPanel);
+
+            bloomSlider.addEventListener('input', (e) => {
+                bloomPass.strength = Number(e.target.value);
+            });
+
+            colorSwatches.addEventListener('click', (e) => {
+                if (e.target.classList.contains('swatch')) {
+                    currentColor = e.target.dataset.color;
+                    updateModelColor();
+                    
+                    if (colorSwatches.querySelector('.active')) {
+                        colorSwatches.querySelector('.active').classList.remove('active');
+                    }
+                    e.target.classList.add('active');
+                }
+            });
+
+            opacitySlider.addEventListener('input', (e) => {
+                updateModelOpacity(Number(e.target.value));
+            });
+
+            scaleSlider.addEventListener('input', (e) => {
+                updateModelScaleAndBounds(parseFloat(e.target.value));
+            });
+
+            modeHologramBtn.addEventListener('click', () => setDisplayMode('hologram'));
+            modeSolidBtn.addEventListener('click', () => setDisplayMode('solid'));
+
+            energyFlowCheckbox.addEventListener('change', (e) => {
+                energyFlowEnabled = e.target.checked;
+                if (currentModel) {
+                    currentModel.traverse((child) => {
+                        if (child.isMesh && child.material?.userData?.shader) {
+                            child.material.userData.shader.uniforms.u_flow_enabled.value = energyFlowEnabled ? 1.0 : 0.0;
+                        }
+                    });
+                }
+            });
+
+            rotXSlider.addEventListener('input', (e) => rotationSpeed.x = Number(e.target.value));
+            rotYSlider.addEventListener('input', (e) => rotationSpeed.y = Number(e.target.value));
+            rotZSlider.addEventListener('input', (e) => rotationSpeed.z = Number(e.target.value));
+
+            // New: Position Sliders
+            posXSlider.addEventListener('input', (e) => {
+                if (currentModel) {
+                    currentModel.position.x = Number(e.target.value);
+                    refreshShaderBoundsUniforms(); // Update shader bounds when position changes
+                }
+            });
+            posYSlider.addEventListener('input', (e) => {
+                if (currentModel) {
+                    currentModel.position.y = Number(e.target.value);
+                    refreshShaderBoundsUniforms(); // Update shader bounds when position changes
+                }
+            });
+            posZSlider.addEventListener('input', (e) => {
+                if (currentModel) {
+                    currentModel.position.z = Number(e.target.value);
+                    refreshShaderBoundsUniforms(); // Update shader bounds when position changes
+                }
+            });
+            
+            resetButton.addEventListener('click', resetView);
+        }
+
+        function toggleSettingsPanel() {
+            settingsPanel.classList.toggle('visible');
+            settingsToggle.classList.toggle('open');
+            if (currentModel) {
+                vrToggleContainer.classList.toggle('open');
+            }
+        }
+
+        function handleFileSelect(event) {
+            loadFile(event.target.files[0]);
+        }
+
+        function handleDragOver(event) {
+            event.stopPropagation();
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+            document.body.classList.add('drag-over');
+        }
+
+        function handleDragLeave(event) {
+            event.stopPropagation();
+            event.preventDefault();
+            document.body.classList.remove('drag-over');
+        }
+
+        function handleDrop(event) {
+            event.stopPropagation();
+            event.preventDefault();
+            document.body.classList.remove('drag-over');
+            loadFile(event.dataTransfer.files[0]);
+        }
+
+        function loadFile(file) {
+            if (!file) return;
+
+            const fileName = file.name.toLowerCase();
+            const url = URL.createObjectURL(file);
+
+            let loader;
+            if (fileName.endsWith('.stl')) {
+                loader = new STLLoader();
+            } else if (fileName.endsWith('.obj')) {
+                loader = new OBJLoader();
+            } else if (fileName.endsWith('.fbx')) {
+                loader = new FBXLoader();
+            } else {
+                alert('Unsupported file format. Please use .stl, .obj, or .fbx');
+                URL.revokeObjectURL(url);
+                return;
+            }
+
+            instructions.classList.add('hidden');
+            settingsToggle.classList.add('visible');
+            vrToggleContainer.classList.add('visible'); // Make VR button visible
+
+            loader.load(url, (object) => {
+                URL.revokeObjectURL(url);
+                let model = object;
+                // STLLoader returns a BufferGeometry, we need to wrap it in a Mesh
+                if (model instanceof THREE.BufferGeometry) {
+                    model = new THREE.Mesh(model);
+                }
+                setupModel(model);
+            }, undefined, (error) => {
+                URL.revokeObjectURL(url);
+                console.error(error);
+                alert('An error occurred while loading the model.');
+                instructions.classList.remove('hidden');
+            });
+        }
+
+        // New helper function to update shader uniforms for model bounds
+        function refreshShaderBoundsUniforms() {
+            if (!currentModel) return;
+            // Calculate the bounding box in world coordinates
+            const finalBox = new THREE.Box3().setFromObject(currentModel);
+            modelBoundingBox.min.copy(finalBox.min);
+            modelBoundingBox.max.copy(finalBox.max);
+
+            currentModel.traverse((child) => {
+                if (child.isMesh && child.material?.userData?.shader) {
+                    const shader = child.material.userData.shader;
+                    shader.uniforms.u_model_min.value.copy(modelBoundingBox.min);
+                    shader.uniforms.u_model_max.value.copy(modelBoundingBox.max);
+                }
+            });
+        }
+
+        function updateModelColor() {
+            if (!currentModel) return;
+            
+            const newColor = new THREE.Color(currentColor);
+
+            currentModel.traverse((child) => {
+                if (child.isMesh && child.material) {
+                    child.material.color.set(newColor);
+                    if (displayMode === 'hologram') {
+                        child.material.emissive.set(newColor);
+                    }
+                }
+            });
+        }
+
+        function updateModelOpacity(opacity) {
+            if (!currentModel) return;
+            currentModel.traverse((child) => {
+                if (child.isMesh && child.material) {
+                    child.material.opacity = opacity;
+                }
+            });
+        }
+
+        function updateModelScaleAndBounds(scaleFactor) {
+            if (!currentModel) return;
+
+            const newScale = modelBaseScale * scaleFactor;
+            currentModel.scale.set(newScale, newScale, newScale);
+
+            // Update the modelBoundingBox and shader uniforms after scaling
+            refreshShaderBoundsUniforms();
+        }
+
+        function setDisplayMode(mode) {
+            if (mode === displayMode) return;
+            displayMode = mode;
+
+            if (mode === 'hologram') {
+                modeHologramBtn.classList.add('active');
+                modeSolidBtn.classList.remove('active');
+            } else {
+                modeHologramBtn.classList.remove('active');
+                modeSolidBtn.classList.add('active');
+            }
+            
+            if (!currentModel) return;
+            
+            const isHologram = displayMode === 'hologram';
+            
+            currentModel.traverse((child) => {
+                if (child.isMesh && child.material) {
+                    const material = child.material;
+                    material.wireframe = isHologram;
+                    material.emissiveIntensity = isHologram ? 0.5 : 0;
+                    if (isHologram) {
+                        material.emissive.set(new THREE.Color(currentColor));
+                    } else {
+                        material.emissive.set(new THREE.Color(0x000000));
+                    }
+                    const newOpacity = isHologram ? 0.7 : 1.0;
+                    opacitySlider.value = newOpacity;
+                    material.opacity = newOpacity;
+                }
+            });
+        }
+
+        function resetView() {
+            controls.reset();
+
+            if (currentModel) {
+                currentModel.rotation.set(0, 0, 0);
+                currentModel.position.set(0, 0, 0); // Reset position to origin
+                updateModelScaleAndBounds(1); // Reset scale to default and update bounds
+            }
+
+            // Reset all slider values
+            scaleSlider.value = 1;
+            rotXSlider.value = 0;
+            rotationSpeed.x = 0;
+            rotYSlider.value = 0.001;
+            rotationSpeed.y = 0.001;
+            rotZSlider.value = 0;
+            rotationSpeed.z = 0;
+            posXSlider.value = 0; // Reset position X slider
+            posYSlider.value = 0; // Reset position Y slider
+            posZSlider.value = 0; // Reset position Z slider
+
+            // Update shader bounds to reflect the reset position
+            refreshShaderBoundsUniforms(); 
+
+            setDisplayMode('hologram');
+            energyFlowCheckbox.checked = false;
+            energyFlowEnabled = false;
+            if (currentModel) {
+                currentModel.traverse(child => {
+                    if (child.isMesh && child.material?.userData?.shader) {
+                        child.material.userData.shader.uniforms.u_flow_enabled.value = 0.0;
+                    }
+                });
+            }
+        }
+
+        function setupModel(model) {
+            if (currentModel) {
+                scene.remove(currentModel);
+            }
+            currentModel = model;
+
+            const holoMaterial = new THREE.MeshStandardMaterial({
+                color: new THREE.Color(currentColor),
+                metalness: 0.8,
+                roughness: 0.4,
+                transparent: true,
+            });
+
+            // Calculate bounding box and center for initial scaling
+            const box = new THREE.Box3().setFromObject(currentModel);
+            const size = box.getSize(new THREE.Vector3());
+            const center = box.getCenter(new THREE.Vector3());
+
+            // Determine base scale to fit model within a desired size (e.g., 20 units)
+            const maxSize = Math.max(size.x, size.y, size.z);
+            modelBaseScale = 20 / (maxSize > 0 ? maxSize : 1);
+            currentModel.scale.set(modelBaseScale, modelBaseScale, modelBaseScale);
+
+            // Recalculate bounding box after initial scaling
+            const newBox = new THREE.Box3().setFromObject(currentModel);
+            const newCenter = newBox.getCenter(new THREE.Vector3());
+            
+            // Move the model so its new center is at the scene's origin (0,0,0)
+            currentModel.position.sub(newCenter);
+
+            // Set initial scale slider value (1.0 means base scale applied)
+            scaleSlider.value = 1;
+            updateModelScaleAndBounds(1); // This will update currentModel.scale and shader bounds
+
+            // Reset position sliders to 0, matching the model's new centered position
+            posXSlider.value = 0;
+            posYSlider.value = 0;
+            posZSlider.value = 0;
+            // Explicitly set model position to (0,0,0) after centering if needed
+            // The currentModel.position.sub(newCenter) should effectively set it to (0,0,0)
+            // if the model's pivot was at its center, but being explicit doesn't hurt.
+            currentModel.position.set(0,0,0); 
+
+            // Refresh shader bounds with the newly set (0,0,0) position
+            refreshShaderBoundsUniforms();
+
+            holoMaterial.onBeforeCompile = shader => {
+                shader.uniforms.u_time = { value: 0 };
+                shader.uniforms.u_flow_enabled = { value: energyFlowCheckbox.checked ? 1.0 : 0.0 };
+                // These uniforms will be updated by refreshShaderBoundsUniforms/updateModelScaleAndBounds
+                shader.uniforms.u_model_min = { value: modelBoundingBox.min }; 
+                shader.uniforms.u_model_max = { value: modelBoundingBox.max };
+                shader.uniforms.u_color = { value: new THREE.Color(currentColor) };
+
+                shader.vertexShader = `
+                    varying vec3 v_world_pos;
+                ` + shader.vertexShader;
+
+                shader.vertexShader = shader.vertexShader.replace(
+                    `#include <project_vertex>`,
+                    `#include <project_vertex>
+                    v_world_pos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+                    `
+                );
+                
+                shader.fragmentShader = `
+                    uniform float u_time;
+                    uniform float u_flow_enabled;
+                    uniform vec3 u_model_min;
+                    uniform vec3 u_model_max;
+                    uniform vec3 u_color;
+
+                    varying vec3 v_world_pos;
+                ` + shader.fragmentShader;
+
+                shader.fragmentShader = shader.fragmentShader.replace(
+                    `vec4 diffuseColor = vec4( diffuse, opacity );`,
+                    `vec4 diffuseColor = vec4( diffuse, opacity );
+                    
+                    if (u_flow_enabled > 0.5) {
+                        float modelHeight = u_model_max.y - u_model_min.y;
+                        if (modelHeight < 0.01) modelHeight = 20.0; // fallback for flat models
+                        float flow_speed = 0.5;
+                        float wave_height_ratio = 0.15;
+                        float wave_height = modelHeight * wave_height_ratio;
+
+                        float time_mult = modelHeight * flow_speed;
+                        if (time_mult < 0.01) time_mult = 10.0;
+
+                        float current_y = u_model_min.y + mod(u_time * time_mult, modelHeight);
+                        
+                        float glow = smoothstep(current_y - wave_height, current_y, v_world_pos.y) - smoothstep(current_y, current_y + wave_height, v_world_pos.y);
+                        
+                        vec3 flow_color = u_color * 2.0;
+                        diffuseColor.rgb += flow_color * glow * 2.0;
+                    }
+                    `
+                );
+                
+                holoMaterial.userData.shader = shader;
+            };
+
+            currentModel.traverse((child) => {
+                if (child.isMesh) {
+                    child.material = holoMaterial;
+                }
+            });
+
+            scene.add(currentModel);
+            controls.reset();
+            
+            setDisplayMode(displayMode);
+            updateModelColor();
+            updateModelOpacity(Number(opacitySlider.value));
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            renderer.setAnimationLoop(() => {
+                const delta = clock.getDelta();
+
+                // Update controls only when not in VR mode for free navigation
+                if (!renderer.xr.isPresenting) {
+                    controls.update();
+                }
+
+                if (currentModel) {
+                // Stop model rotation when in VR mode
+                if (!renderer.xr.isPresenting) {
+                    currentModel.rotation.x += rotationSpeed.x;
+                    currentModel.rotation.y += rotationSpeed.y;
+                    currentModel.rotation.z += rotationSpeed.z;
+                }
+
+                if (energyFlowEnabled) {
+                    currentModel.traverse(child => {
+                        if (child.isMesh && child.material?.userData?.shader) {
+                            const shader = child.material.userData.shader;
+                            shader.uniforms.u_time.value += delta;
+                            shader.uniforms.u_color.value.set(currentColor);
+                        }
+                    });
+                }
+                }
+                
+                // Use composer when not in VR, renderer directly when in VR for performance
+                if (renderer.xr.isPresenting) {
+                    renderer.render(scene, camera);
+                } else {
+                    composer.render();
+                }
+            });
+        }
+    </script>
+</body>
+</html>
